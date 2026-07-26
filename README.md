@@ -260,9 +260,3 @@ THS   0.000 ns
 - `docs/pre_synthesis_stress_testing.md`
 - `docs/timing_closure_payload_path.md`
 - `decision_domain_timing.md`
-
-## Repository Hygiene Before Publishing
-
-This repository should primarily track source files, tests, docs, and small
-bring-up scripts. Generated simulation outputs, Vivado cache/run products,
-Python bytecode, and local notebooks usually belong in `.gitignore`.
