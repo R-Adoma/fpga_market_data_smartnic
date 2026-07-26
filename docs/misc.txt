@@ -1,0 +1,1 @@
+We considered direct-mapped, fully associative CAM, and set-associative designs. Direct-mapped was fastest but collision-prone. A full CAM reduced collision misses but mapped poorly to FPGA BRAM and risked timing closure. A 4-way set-associative cache gave bounded low-latency lookup while mitigating collisions with modest comparator/mux overhead.

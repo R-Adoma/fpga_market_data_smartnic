@@ -1,0 +1,45 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+
+# cocotb / simulator outputs
+tb/sim_build/
+sim_build/
+results.xml
+*.vcd
+*.fst
+*.vvp
+*.lxt
+*.lxt2
+
+# Vivado / FPGA build products
+.Xil/
+*.jou
+*.log
+*.str
+*.bit
+*.bin
+*.ltx
+*.dcp
+*.rpt
+*.wdb
+*.wcfg
+*.hw/
+*.cache/
+*.runs/
+*.sim/
+*.ip_user_files/
+
+# Local/editor files
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+
+# Local notes/artifacts
+*.xlsx
+*.xlsb
