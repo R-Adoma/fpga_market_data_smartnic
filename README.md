@@ -53,6 +53,10 @@ multi-cycle service FSM. That split is intentional: the parser keeps accepting
 line-rate input while the decision controller spends several cycles per semantic
 event updating state and checking rules.
 
+## External IP / Credit
+
+The RGMII MAC/RX FIFO boundary is based on Alex Forencich's [verilog-ethernet](https://github.com/alexforencich/verilog-ethernet) project. The parser, recovery tracker, decision controller, cache/table logic, and TX action path in this repository sit behind that MAC-side AXI-stream interface.
+
 ## Repository Layout
 
 | Path | Purpose |
