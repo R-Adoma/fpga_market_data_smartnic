@@ -40,6 +40,7 @@ MSG_ADD_ORDER = ord("A")
 MSG_ORDER_EXECUTED = ord("E")
 MSG_ORDER_CANCEL = ord("X")
 MSG_ORDER_DELETE = ord("D")
+MSG_ORDER_REPLACE = ord("U")
 SIDE_BUY = ord("B")
 SIDE_SELL = ord("S")
 
@@ -455,6 +456,42 @@ async def unsupported_and_cache_miss_emit_alerts(dut):
     assert got["action"] == CTRL_ACTION_ALERT
     assert got["reason"] == CTRL_REASON_CACHE_MISS
     assert got["order_ref"] == 0x9999
+
+
+@cocotb.test()
+async def replace_is_unsupported_and_does_not_insert_order(dut):
+    await start(dut)
+
+    old_order = 0xA100
+    new_order = 0xA101
+    replace = encode_decision_event(
+        itch={
+            "msg_type": MSG_ORDER_REPLACE,
+            "msg_seq": 42,
+            "order_ref": old_order,
+            "new_order_ref": new_order,
+            "stock": STOCK_AAPL,
+            "side": SIDE_BUY,
+            "shares": 250,
+            "price": 12_345,
+        }
+    )
+    await send_event(dut, replace)
+    got = await wait_tx(dut)
+
+    assert got["action"] == CTRL_ACTION_ALERT
+    assert got["reason"] == CTRL_REASON_UNSUPPORTED
+    assert got["msg_seq"] == 42
+    assert got["order_ref"] == old_order
+
+    # If Replace had followed the old Add path, the old reference would now be
+    # cached. A cancel must instead miss, proving no cache mutation occurred.
+    await wait_idle(dut)
+    await send_event(dut, cancel_event(seq=43, order=old_order, shares=1))
+    got = await wait_tx(dut)
+    assert got["action"] == CTRL_ACTION_ALERT
+    assert got["reason"] == CTRL_REASON_CACHE_MISS
+    assert got["order_ref"] == old_order
 
 
 @cocotb.test()

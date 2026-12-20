@@ -8,6 +8,11 @@ The design targets the Nexys Video / Artix-7 class of board with an RGMII
 Ethernet PHY. The active hardware bring-up build runs the RX parser, recovery
 logic, decision controller, and TX action path in the 125 MHz MAC clock domain.
 
+**Verification in progress:** UVM functional verification and formal verification
+are being extended across the design. Ingress, Ethernet and IPv4 milestones are
+complete; see the [verification checklist](verification/docs/verification_plan.md)
+for scope and results.
+
 ## What It Does
 
 - Accepts 1 GbE Ethernet frames over an 8-bit AXI-stream path.

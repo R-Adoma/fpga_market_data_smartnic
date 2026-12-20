@@ -231,8 +231,7 @@ endfunction
 function automatic logic is_add_type(input logic [7:0] msg_type);
     begin
         is_add_type = (msg_type == MSG_ADD_ORDER)
-                   || (msg_type == MSG_ADD_ORDER_MPID)
-                   || (msg_type == MSG_ORDER_REPLACE);
+                   || (msg_type == MSG_ADD_ORDER_MPID);
     end
 endfunction
 

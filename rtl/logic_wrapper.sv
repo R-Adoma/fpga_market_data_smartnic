@@ -98,6 +98,7 @@ logic       itch_axis_tlast;
 logic [0:0] itch_axis_tuser;
 
 packet_meta_t eth_meta;
+packet_meta_t eth_meta_current;
 packet_meta_t ipv4_meta;
 packet_meta_t udp_meta;
 packet_meta_t feed_meta;
@@ -166,7 +167,8 @@ eth_parser u_eth_parser (
     .m_axis_tready(eth_axis_tready),
     .m_axis_tlast (eth_axis_tlast),
     .m_axis_tuser (eth_axis_tuser),
-    .meta_out     (eth_meta)
+    .meta_out     (eth_meta),
+    .meta_current (eth_meta_current)
 );
 
 ipv4_parser u_ipv4_parser (
@@ -183,7 +185,7 @@ ipv4_parser u_ipv4_parser (
     .m_axis_tlast (ipv4_axis_tlast),
     .m_axis_tuser (ipv4_axis_tuser),
     .ingress_meta (ingress_meta),
-    .meta_in      (eth_meta),
+    .meta_in      (eth_meta_current),
     .meta_out     (ipv4_meta)
 );
 

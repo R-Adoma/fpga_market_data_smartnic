@@ -1,0 +1,27 @@
+[tasks]
+bmc
+prove
+cover
+
+[options]
+bmc: mode bmc
+bmc: depth 25
+
+prove: mode prove
+prove: depth 25
+
+cover: mode cover
+cover: depth 25
+
+[engines]
+smtbmc boolector
+
+[script]
+plugin -i slang
+read_slang --top ingress_formal mvp_types_pkg.sv axis_ingress_normalizer.sv ingress_formal.sv
+prep -top ingress_formal
+
+[files]
+ingress_formal.sv
+../../../rtl/mvp_types_pkg.sv
+../../../rtl/axis_ingress_normalizer.sv

@@ -41,5 +41,8 @@ results.xml
 Thumbs.db
 
 # Local notes/artifacts
+/verification/build/
+*.pb
+*.wlf
 *.xlsx
 *.xlsb

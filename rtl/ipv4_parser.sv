@@ -190,7 +190,10 @@ always_ff @(posedge clk) begin
 
                 byte_count <= 16'd0;
             end else begin
-                byte_count <= byte_count + 16'd1;
+                // No fields are decoded beyond byte 33. Saturation prevents
+                // long payloads wrapping around and overwriting the header.
+                if (byte_count < 16'd34)
+                    byte_count <= byte_count + 16'd1;
             end
         end
     end

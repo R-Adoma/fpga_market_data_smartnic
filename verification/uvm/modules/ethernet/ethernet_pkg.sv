@@ -1,0 +1,20 @@
+package ethernet_pkg;
+    import uvm_pkg::*;
+    import axis_pkg::*;
+    import protocol_pkg::*;
+    import packet_meta_vip_pkg::*;
+    import models_pkg::*;
+    import common_pkg::*;
+    `include "uvm_macros.svh"
+    `include "sequences/ethernet_random_sequence.svh"
+    `include "sequences/ethernet_boundary_sequence.svh"
+    `include "sequences/ethernet_error_sequence.svh"
+    `include "sequences/ethernet_gap_sequence.svh"
+    `include "sequences/ethernet_transition_sequence.svh"
+    `include "sequences/ethernet_single_sequence.svh"
+    `include "ethernet_coverage.svh"
+    `include "ethernet_model.svh"
+    `include "ethernet_env.svh"
+    `include "ethernet_tests.svh"
+    `include "ethernet_reset_test.svh"
+endpackage

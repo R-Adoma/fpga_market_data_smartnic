@@ -1,16 +1,22 @@
 import cocotb
 from cocotb.clock import Clock
-from cocotb.triggers import ReadOnly, RisingEdge, Timer
+from cocotb.triggers import ReadOnly, RisingEdge, Timer, with_timeout
+
+from verification.axis import AxisByteBus, AxisByteDriver, AxisByteMonitor
+from verification.codecs import decode_tx_action
+from verification.transactions import AxisFrame
 
 
 CTRL_ACTION_ALERT = 1
 CTRL_ACTION_RISK_BLOCK = 2
 CTRL_ACTION_RECOVERY_REQUEST = 3
+CTRL_ACTION_STATE_RESET = 4
 CTRL_REASON_RULE_ALERT = 0x01
 CTRL_REASON_GAP = 0x03
 CTRL_REASON_UNHEALTHY = 0x07
 CTRL_REASON_CACHE_MISS = 0x0B
 CTRL_REASON_RECOVERY_REQUEST = 0x0C
+CTRL_REASON_SESSION_CHANGE = 0x06
 RULE_REASON_BID_SIZE = 0x03
 
 
@@ -228,17 +234,25 @@ async def config_crosses_cdc_then_later_event_emits_alert_packet(dut):
 
     await set_bid_live_threshold(dut, 500)
 
-    payload = mold_payload(seq=200, messages=[itch_add_order(shares=1000)])
-    await send_frame(dut, make_udp_frame(dst_port=9000, udp_payload=payload))
-    frame = await collect_tx_frame(dut)
+    rx_driver = AxisByteDriver(AxisByteBus.from_prefix(dut, "s_axis_rx"), dut.rx_clk)
+    tx_monitor = AxisByteMonitor(
+        AxisByteBus.from_prefix(dut, "m_axis_tx"),
+        dut.decision_clk,
+        reset=dut.decision_rst,
+        name="smartnic TX",
+    )
+    tx_monitor.start()
 
-    assert frame[12:14] == bytes.fromhex("88b6")
-    assert frame[14:19] == b"SMNIC"
-    assert tx_action(frame) == CTRL_ACTION_ALERT
-    assert tx_reason(frame) == CTRL_REASON_RULE_ALERT
-    assert tx_rule_reason(frame) == RULE_REASON_BID_SIZE
-    assert tx_symbol_id(frame) == 1
-    assert tx_msg_seq(frame) == 200
+    payload = mold_payload(seq=200, messages=[itch_add_order(shares=1000)])
+    await rx_driver.send(AxisFrame(data=make_udp_frame(dst_port=9000, udp_payload=payload)))
+    observed = await with_timeout(tx_monitor.get(), 20, "us")
+    action = decode_tx_action(observed.frame.data)
+
+    assert action.action == CTRL_ACTION_ALERT
+    assert action.reason == CTRL_REASON_RULE_ALERT
+    assert action.rule_reason == RULE_REASON_BID_SIZE
+    assert action.symbol_id == 1
+    assert action.message_sequence == 200
 
 
 @cocotb.test()
@@ -343,3 +357,56 @@ async def parse_error_during_recovery_fails_closed_with_unhealthy_packet(dut):
 
     assert tx_action(frame) == CTRL_ACTION_RISK_BLOCK
     assert tx_reason(frame) == CTRL_REASON_UNHEALTHY
+
+
+@cocotb.test()
+async def clean_new_session_rearms_unhealthy_recovery(dut):
+    """Same-session traffic stays blocked; a clean new session rearms recovery."""
+    cocotb.start_soon(Clock(dut.rx_clk, 8, unit="ns").start())
+    cocotb.start_soon(Clock(dut.decision_clk, 8, unit="ns").start())
+    await reset_dut(dut)
+
+    await send_aapl_add(dut, seq=100, order_ref=0x4000, shares=10)
+    await wait_cycles(dut.decision_clk, 160)
+
+    # Nine missing messages exceed the configured recovery depth of eight.
+    await send_aapl_add(dut, seq=110, order_ref=0x4010, shares=10)
+    await wait_cycles(dut.decision_clk, 120)
+    assert int(dut.recovery_feed_unhealthy.value) == 1
+
+    # A well-formed packet in the damaged session must not restore trust.
+    await send_aapl_add(dut, seq=111, order_ref=0x4011, shares=10)
+    await wait_cycles(dut.decision_clk, 80)
+    assert int(dut.recovery_feed_unhealthy.value) == 1
+
+    # A different, clean Mold session is the explicit rearm boundary.
+    new_session = mold_payload(
+        session=b"SMARTNIC02",
+        seq=1,
+        messages=[itch_add_order(order_ref=0x5001, shares=10)],
+    )
+    await send_frame(dut, make_udp_frame(dst_port=9000, udp_payload=new_session))
+    await wait_cycles(dut.decision_clk, 40)
+
+    assert int(dut.recovery_feed_unhealthy.value) == 0
+    assert int(dut.recovery_active.value) == 0
+    assert int(dut.recovery_missing_count.value) == 0
+
+    # Allow any already-buffered unhealthy/status actions to drain, then prove
+    # useful processing resumes in the new observation epoch.
+    await wait_cycles(dut.decision_clk, 700)
+    await set_bid_live_threshold(dut, 5)
+
+    resumed = mold_payload(
+        session=b"SMARTNIC02",
+        seq=2,
+        messages=[itch_add_order(order_ref=0x5002, shares=10)],
+    )
+    resumed_task = cocotb.start_soon(collect_tx_frame(dut, max_cycles=3200))
+    await send_frame(dut, make_udp_frame(dst_port=9000, udp_payload=resumed))
+    resumed_frame = await resumed_task
+
+    assert tx_action(resumed_frame) == CTRL_ACTION_ALERT
+    assert tx_reason(resumed_frame) == CTRL_REASON_RULE_ALERT
+    assert tx_rule_reason(resumed_frame) == RULE_REASON_BID_SIZE
+    assert tx_msg_seq(resumed_frame) == 2

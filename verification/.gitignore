@@ -1,0 +1,7 @@
+/build/
+/formal/*/*_bmc/
+/formal/*/*_prove/
+/formal/*/*_cover/
+/formal/ethernet/ethernet/
+/formal/ingress/ingress/
+/formal/ipv4/ipv4/

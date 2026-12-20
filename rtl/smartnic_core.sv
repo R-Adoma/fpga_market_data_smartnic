@@ -97,6 +97,11 @@ logic                  recovery_request_ready;
 logic                  recovered_event_valid;
 decision_event_t       recovered_event;
 logic [3:0]            recovery_missing_count;
+logic                  session_rearm_toggle_rx;
+logic                  session_rearm_sync1;
+logic                  session_rearm_sync2;
+logic                  session_rearm_sync2_d;
+logic                  session_rearm_pulse;
 
 assign parser_tx_tready = 1'b1;
 assign decision_event_debug = rx_decision_event;
@@ -108,6 +113,33 @@ assign zero_decision_event = '0;
 assign rx_cfg_fifo_data.index = rx_cfg_wr_index;
 assign rx_cfg_fifo_data.field = rx_cfg_wr_field;
 assign rx_cfg_fifo_data.value = rx_cfg_wr_value;
+assign session_rearm_pulse = session_rearm_sync2 ^ session_rearm_sync2_d;
+
+// A clean Mold session change is the protocol boundary at which state can be
+// rebuilt. Use a toggle synchronizer so the one-cycle RX indication cannot be
+// missed even when the two structural clock ports are driven differently in a
+// robustness simulation. The deployed design drives both from the same 125 MHz
+// clock.
+always_ff @(posedge rx_clk) begin
+    if (rx_rst) begin
+        session_rearm_toggle_rx <= 1'b0;
+    end else if (rx_decision_event_valid
+              && (rx_decision_event.rx_status == RX_STATUS_SESSION_CHANGE)) begin
+        session_rearm_toggle_rx <= ~session_rearm_toggle_rx;
+    end
+end
+
+always_ff @(posedge decision_clk) begin
+    if (decision_rst) begin
+        session_rearm_sync1   <= 1'b0;
+        session_rearm_sync2   <= 1'b0;
+        session_rearm_sync2_d <= 1'b0;
+    end else begin
+        session_rearm_sync1   <= session_rearm_toggle_rx;
+        session_rearm_sync2   <= session_rearm_sync1;
+        session_rearm_sync2_d <= session_rearm_sync2;
+    end
+end
 
 logic_wrapper u_logic_wrapper (
     .logic_clk           (rx_clk),
@@ -175,7 +207,7 @@ recovery_tracker #(
 ) u_recovery_tracker (
     .clk                   (decision_clk),
     .rst                   (decision_rst),
-    .clear                 (1'b0),
+    .clear                 (session_rearm_pulse),
     .gap_valid             (recovery_gap_valid),
     .gap_start_seq         (recovery_gap_start_seq),
     .gap_end_seq           (recovery_gap_end_seq),
